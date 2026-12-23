@@ -1,0 +1,120 @@
+name: CI
+
+on:
+  push:
+    branches: [master, release]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  SOLUTION: Seq.App.Teams.AdaptiveCard.slnx
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # SDK comes from global.json; the .NET 10 runtime is needed to run the net10.0 tests
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          global-json-file: global.json
+          dotnet-version: 10.0.x
+
+      - name: Read version
+        id: version
+        run: echo "version=$(dotnet msbuild Directory.Build.props -getProperty:Version)" >> "$GITHUB_OUTPUT"
+
+      - name: Build
+        run: dotnet build "$SOLUTION" -c Release -p:ContinuousIntegrationBuild=true
+
+      - name: Test
+        run: dotnet test --solution "$SOLUTION" -c Release --no-build --report-trx --results-directory "$PWD/.build/test-results"
+
+      - name: Upload test results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-results
+          path: .build/test-results
+
+      # stable version on the release branch, X.Y.Z-rc.<run number> everywhere else
+      - name: Pack
+        env:
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+          SUFFIX_ARG: ${{ github.ref == 'refs/heads/release' && '-p:ApplyVersionSuffix=false' || format('-p:VersionSuffix=-rc.{0}', github.run_number) }}
+        run: dotnet pack "$SOLUTION" -c Release --no-build -o .build/nuget "$SUFFIX_ARG" "-p:RepositoryBranch=$BRANCH"
+
+      - name: Upload package
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nuget
+          path: .build/nuget/*.nupkg
+          if-no-files-found: error
+
+  # nuget.org trusted publishing: the policy on nuget.org is bound to this repository,
+  # this file name (ci.yml) and the `nuget` environment, so keep them in sync when renaming
+  publish:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/release'
+    needs: build
+    runs-on: ubuntu-latest
+    environment: nuget
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Check that the version is not released yet
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: v${{ needs.build.outputs.version }}
+        run: |
+          if [ -n "$(gh api "repos/$GH_REPO/git/matching-refs/tags/$TAG" --jq ".[] | select(.ref == \"refs/tags/$TAG\") | .ref")" ]; then
+            echo "::error::$TAG already exists. Bump <Version> in Directory.Build.props."
+            exit 1
+          fi
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 11.0.x
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: nuget
+          path: nuget
+
+      - name: Get a short-lived nuget.org API key
+        id: login
+        uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1.2.0
+        with:
+          user: ${{ vars.NUGET_USER }}
+
+      - name: Push to nuget.org
+        env:
+          NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
+        run: dotnet nuget push "nuget/*.nupkg" --source https://api.nuget.org/v3/index.json --api-key "$NUGET_API_KEY" --skip-duplicate
+
+  github-release:
+    needs: [build, publish]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Create tag and GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: gh release create "v$VERSION" --target "$GITHUB_SHA" --title "Release $VERSION" --generate-notes

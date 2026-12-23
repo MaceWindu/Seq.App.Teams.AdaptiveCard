@@ -12,8 +12,8 @@
     <File Path="spellcheck.txt" />
     <File Path="testconfig.json" />
   </Folder>
-  <Folder Name="/ci/">
-    <File Path="ci/default.yml" />
+  <Folder Name="/.github/">
+    <File Path=".github/workflows/ci.yml" />
   </Folder>
   <Folder Name="/assets/">
     <File Path="assets/ico/16.png" />

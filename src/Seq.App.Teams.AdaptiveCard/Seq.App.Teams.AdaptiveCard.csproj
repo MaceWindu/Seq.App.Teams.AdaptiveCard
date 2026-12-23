@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
     <PropertyGroup>
-        <TargetFramework>netstandard2.0</TargetFramework>
+        <!--the runtime the Seq app host runs on since Seq 2026.1; a newer TFM cannot be loaded by it-->
+        <TargetFramework>net10.0</TargetFramework>
 
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
         <!--CS1591: missing xmldoc; NU5128: dependency-free package with lib/ content (deps are bundled, see IncludeDependencyDlls)-->
@@ -32,8 +33,7 @@
 
         <!--Seq does not resolve nuget dependencies: bundle the plugin-specific dependency DLLs into
             lib/ (see IncludeDependencyDlls) instead of declaring nuget <dependencies>. Assemblies the
-            Seq host already provides (Seq.Apps, Serilog, Newtonsoft.Json, System.Text.Json and the
-            .NET BCL shims — full list in IncludeDependencyDlls) are NOT bundled.-->
+            Seq host already provides (full list in IncludeDependencyDlls) are NOT bundled.-->
         <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
         <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
         <TargetsForTfmSpecificBuildOutput>$(TargetsForTfmSpecificBuildOutput);IncludeDependencyDlls</TargetsForTfmSpecificBuildOutput>
@@ -50,21 +50,8 @@
         <None Include="../../assets/seqteams-nuget-128.png" Pack="true" PackagePath="\" Visible="false" />
     </ItemGroup>
 
-    <PropertyGroup Label="Enabled Polyfills">
-        <!--https://github.com/meziantou/Meziantou.Polyfill?tab=readme-ov-file#supported-polyfills-->
-        <!--only types required by netstandard2.0 build: range/index slicing (path[^1], colorString[..2], etc.)-->
-        <Polyfill></Polyfill>
-        <Polyfill>$(Polyfill)|T:System.Index</Polyfill>
-        <Polyfill>$(Polyfill)|T:System.Range</Polyfill>
-        <!--nullability attributes (MaybeNull used by us; NotNullWhen/DoesNotReturn used by the Index/Range polyfills)-->
-        <Polyfill>$(Polyfill)|T:System.Diagnostics.CodeAnalysis</Polyfill>
-        <Polyfill>$(Polyfill)|T:System.Runtime.CompilerServices.SkipLocalsInitAttribute</Polyfill>
-        <Polyfill>$(Polyfill)|M:System.String.Replace(System.String,System.String,System.StringComparison)</Polyfill>
-        <MeziantouPolyfill_IncludedPolyfills>$(Polyfill)</MeziantouPolyfill_IncludedPolyfills>
-    </PropertyGroup>
-
     <!--Populate the nuget <repository> commit/branch (the previous .nuspec set both via git).
-        CI checks out a detached HEAD, so it overrides the branch with -p:RepositoryBranch=$(Build.SourceBranchName).-->
+        CI checks out a detached HEAD, so it overrides the branch with -p:RepositoryBranch.-->
     <Target Name="SetRepositoryInfo" BeforeTargets="GenerateNuspec">
         <Exec Command="git rev-parse HEAD" ConsoleToMSBuild="true" ContinueOnError="true" StandardOutputImportance="low">
             <Output TaskParameter="ConsoleOutput" PropertyName="_HeadCommit" />
@@ -78,24 +65,13 @@
         </PropertyGroup>
     </Target>
 
-    <!--AdaptiveCards.Templating drags in PolySharp transitively, whose buildTransitive target auto-runs
-        its polyfill source generator. We use Meziantou.Polyfill instead, so strip the PolySharp generator
-        from the compiler to avoid duplicate-polyfill conflicts (ExcludeAssets does not suppress
-        buildTransitive assets coming from a sibling dependency).-->
-    <Target Name="RemovePolySharpAnalyzers" BeforeTargets="CoreCompile">
-        <ItemGroup>
-            <Analyzer Remove="@(Analyzer)" Condition="$([System.String]::new('%(Analyzer.Identity)').ToLowerInvariant().Contains('polysharp'))" />
-        </ItemGroup>
-    </Target>
-
-    <!--Bundle the plugin-specific dependency DLLs into lib/netstandard2.0 (the Seq host does not resolve
-        nuget dependencies). We bundle everything copy-local EXCEPT assemblies the Seq host already
-        provides at runtime (the .NET shared framework BCL shims, Serilog, Newtonsoft.Json,
-        System.Text.Json and Seq.Apps). A denylist (rather than an allowlist) keeps the package correct
-        when AdaptiveCards.Templating adds new transitive deps (e.g. JsonPath.Net, System.IO.Hashing).-->
+    <!--Bundle the plugin-specific dependency DLLs into lib/ (the Seq host does not resolve nuget
+        dependencies). We bundle everything copy-local EXCEPT the contract assemblies the host shares with
+        the app. A denylist (rather than an allowlist) keeps the package correct when
+        AdaptiveCards.Templating adds new transitive deps (e.g. JsonPath.Net).-->
     <Target Name="IncludeDependencyDlls" DependsOnTargets="ResolveReferences">
         <PropertyGroup>
-            <_HostProvidedDlls>;Seq.Apps;Serilog;Newtonsoft.Json;System.Text.Json;System.Text.Encodings.Web;System.Buffers;System.Memory;System.Numerics.Vectors;System.Runtime.CompilerServices.Unsafe;System.Threading.Tasks.Extensions;Microsoft.Bcl.AsyncInterfaces;Microsoft.CSharp;</_HostProvidedDlls>
+            <_HostProvidedDlls>;Seq.Apps;Serilog;Newtonsoft.Json;</_HostProvidedDlls>
         </PropertyGroup>
         <ItemGroup>
             <BuildOutputInPackage Include="@(ReferenceCopyLocalPaths)"
@@ -107,14 +83,6 @@
         <PackageReference Include="Seq.Apps" />
         <PackageReference Include="AdaptiveCards.Templating" />
         <PackageReference Include="Newtonsoft.Json" />
-        <PackageReference Include="System.Text.Json" />
-
-        <!--needs 'build' assets too: build/Meziantou.Polyfill.targets exposes MeziantouPolyfill_IncludedPolyfills
-            to the generator; without it the generator emits every polyfill instead of only the configured ones-->
-        <PackageReference Include="Meziantou.Polyfill">
-            <PrivateAssets>all</PrivateAssets>
-            <IncludeAssets>analyzers;build</IncludeAssets>
-        </PackageReference>
         <PackageReference Include="DotNet.ReproducibleBuilds">
             <PrivateAssets>all</PrivateAssets>
         </PackageReference>
