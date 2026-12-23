@@ -15,6 +15,9 @@
   <Folder Name="/.github/">
     <File Path=".github/workflows/ci.yml" />
   </Folder>
+  <Folder Name="/release-notes/">
+    <File Path="release-notes/3.0.0.md" />
+  </Folder>
   <Folder Name="/assets/">
     <File Path="assets/ico/16.png" />
     <File Path="assets/ico/32.png" />
