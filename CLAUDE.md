@@ -29,6 +29,7 @@ Build is strict: `TreatWarningsAsErrors=true`, `WarningLevel 9999`, `AnalysisLev
 - Central package versions in `Directory.Packages.props`; shared build config in `Directory.Build.props`.
 - **Version lives in `Directory.Build.props`** (`<Version>`); bump it after each release. Packages get a prerelease suffix via `VersionSuffix`/`ApplyVersionSuffix` (CI passes `-p:VersionSuffix=-rc.<run>`, or `-p:ApplyVersionSuffix=false` on the `release` branch).
 - **CI is GitHub Actions** (`.github/workflows/ci.yml`): build, test and pack on every push/PR; the package is a workflow artifact. **Release** = write `release-notes/<Version>.md` (user-friendly text for end users: what they must check before upgrading, what they will notice; no internal changes), then merge `master` into `release`: CI fails if the notes are missing, publishes to nuget.org, then creates the `v<Version>` tag and GitHub release. Publishing uses nuget.org **trusted publishing** (no API key), bound to the repository, the `ci.yml` file name and the `nuget` environment — renaming any of them requires updating the policy on nuget.org.
+- **`master` requires the CI check named `build`** (classic branch protection, not a ruleset). Renaming that job blocks merges into `master` until the required check is updated in the branch protection settings.
 
 ## Packaging
 
