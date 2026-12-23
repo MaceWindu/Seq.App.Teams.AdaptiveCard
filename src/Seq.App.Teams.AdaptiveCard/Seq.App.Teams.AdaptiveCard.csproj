@@ -71,7 +71,7 @@
         AdaptiveCards.Templating adds new transitive deps (e.g. JsonPath.Net).-->
     <Target Name="IncludeDependencyDlls" DependsOnTargets="ResolveReferences">
         <PropertyGroup>
-            <_HostProvidedDlls>;Seq.Apps;Serilog;Newtonsoft.Json;</_HostProvidedDlls>
+            <_HostProvidedDlls>;Seq.Apps;Serilog;</_HostProvidedDlls>
         </PropertyGroup>
         <ItemGroup>
             <BuildOutputInPackage Include="@(ReferenceCopyLocalPaths)"
@@ -82,7 +82,6 @@
     <ItemGroup>
         <PackageReference Include="Seq.Apps" />
         <PackageReference Include="AdaptiveCards.Templating" />
-        <PackageReference Include="Newtonsoft.Json" />
         <PackageReference Include="DotNet.ReproducibleBuilds">
             <PrivateAssets>all</PrivateAssets>
         </PackageReference>

@@ -3,7 +3,7 @@
     <PropertyGroup Label="Versioning">
         <!--bump to the next version after each release-->
         <Version>3.0.0</Version>
-        <!--CI overrides VersionSuffix (e.g. -rc.<build>) for dev feeds and sets ApplyVersionSuffix=false for release-->
+        <!--CI overrides VersionSuffix (-rc.<run number>) for workflow artifacts and sets ApplyVersionSuffix=false for release-->
         <VersionSuffix Condition=" '$(VersionSuffix)' == '' ">-local.1</VersionSuffix>
         <ApplyVersionSuffix Condition=" '$(ApplyVersionSuffix)' == '' ">true</ApplyVersionSuffix>
         <PackageVersion>$(Version)</PackageVersion>

@@ -3,87 +3,73 @@ using Seq.Apps.LogEvents;
 using Serilog;
 using System;
 using System.Collections.Generic;
-using System.Diagnostics.CodeAnalysis;
+using System.Net.Http;
 using System.Text;
 
 namespace Seq.App.Teams;
 
 [SeqApp("Teams (AdaptiveCard)", Description = "Sends events and notifications to Microsoft Teams.")]
-#pragma warning disable CA1001 // Types that own disposable fields should be disposable
-public sealed partial class TeamsApp : SeqApp, ISubscribeToAsync<LogEventData>
-#pragma warning restore CA1001 // Types that own disposable fields should be disposable
+public sealed partial class TeamsApp : SeqApp, ISubscribeToAsync<LogEventData>, IDisposable
 {
-    private static readonly char[] _logLevelsSeparator = [','];
     private static readonly char[] _propertiesSeparators = ['\r', '\n'];
 
+    // initialized in OnAttached
     private ILogger _log = default!;
     private string _defaultTemplate = default!;
+    private HttpClient? _client;
+    private HashSet<LogEventLevel> _logEventLevels = [];
+    private List<List<string>> _excludedProperties = [];
 
-    [field: MaybeNull]
-    private HashSet<LogEventLevel> LogEventLevelList
+    // called by the Seq host when the app instance is stopped
+    public void Dispose()
     {
-        get
-        {
-            if (field == null)
-            {
-                var result = new HashSet<LogEventLevel>();
-                if (!string.IsNullOrEmpty(LogEventLevels))
-                {
-                    var strValues = LogEventLevels.Split(_logLevelsSeparator, StringSplitOptions.RemoveEmptyEntries);
-                    if (strValues?.Length > 0)
-                    {
-                        foreach (var strValue in strValues)
-                        {
-                            if (Enum.TryParse(strValue, out LogEventLevel enumValue))
-                            {
-                                _ = result.Add(enumValue);
-                            }
-                        }
-                    }
-                }
-
-                field = result;
-            }
-
-            return field;
-        }
+        _client?.Dispose();
     }
 
-    [field: MaybeNull]
-    private IReadOnlyList<IReadOnlyList<string>> ExcludedProperties
+    private HashSet<LogEventLevel> ParseLogEventLevels(string? levels)
     {
-        get
+        var result = new HashSet<LogEventLevel>();
+
+        foreach (var name in (levels ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
-            if (field == null)
+            if (Enum.TryParse(name, ignoreCase: true, out LogEventLevel level) && Enum.IsDefined(level))
             {
-                var result = new List<IReadOnlyList<string>>();
-                if (!string.IsNullOrWhiteSpace(PropertiesToExclude))
-                {
-
-                    var lines = PropertiesToExclude.Split(_propertiesSeparators, StringSplitOptions.RemoveEmptyEntries);
-
-                    foreach (var line in lines)
-                    {
-                        var propertyPath = ParsePropertyPath(line.Trim());
-                        if (propertyPath != null)
-                        {
-                            result.Add(propertyPath);
-                        }
-                    }
-                }
-
-                field = result;
+                _ = result.Add(level);
             }
-
-            return field;
+            else
+            {
+                _log.Warning("Unknown event level {Level} in application settings is ignored", name);
+            }
         }
+
+        return result;
+    }
+
+    private List<List<string>> ParseExcludedProperties(string? properties)
+    {
+        var result = new List<List<string>>();
+
+        foreach (var line in (properties ?? string.Empty).Split(_propertiesSeparators, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var propertyPath = ParsePropertyPath(line);
+            if (propertyPath != null)
+            {
+                result.Add(propertyPath);
+            }
+            else
+            {
+                _log.Warning("Invalid excluded property {Property} in application settings is ignored", line);
+            }
+        }
+
+        return result;
     }
 
     public static List<string>? ParsePropertyPath(string path)
     {
         path = path.Trim();
 
-        if (string.IsNullOrWhiteSpace(path) || path.Length < 2 || path[0] != '[' || path[^1] != ']')
+        if (path.Length < 2 || path[0] != '[' || path[^1] != ']')
         {
             return null;
         }
@@ -120,7 +106,7 @@ public sealed partial class TeamsApp : SeqApp, ISubscribeToAsync<LogEventData>
                     }
                     break;
                 case '\\':
-                    valid = TryAppendEscape(path, sb, ref i);
+                    valid = isInName && TryAppendEscape(path, sb, ref i);
                     break;
                 case '\r':
                 case '\n':
@@ -139,7 +125,8 @@ public sealed partial class TeamsApp : SeqApp, ISubscribeToAsync<LogEventData>
             }
         }
 
-        return valid ? properties : null;
+        // still in name: the last bracket is escaped, so the last name is not terminated
+        return valid && !isInName ? properties : null;
     }
 
     // Handles a backslash escape sequence at path[i]; appends the unescaped char to sb,

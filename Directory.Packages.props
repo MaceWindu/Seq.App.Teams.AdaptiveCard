@@ -3,7 +3,6 @@
         <!--main-->
         <PackageVersion Include="Seq.Apps" Version="2023.4.0" />
         <PackageVersion Include="AdaptiveCards.Templating" Version="2.0.6" />
-        <PackageVersion Include="Newtonsoft.Json" Version="13.0.4" />
 
         <!--build-->
         <PackageVersion Include="Microsoft.SourceLink.GitHub" Version="11.0.101" />
