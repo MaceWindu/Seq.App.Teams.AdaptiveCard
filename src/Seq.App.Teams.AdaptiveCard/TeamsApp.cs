@@ -29,7 +29,7 @@ public sealed partial class TeamsApp : SeqApp, ISubscribeToAsync<LogEventData>
                 var result = new HashSet<LogEventLevel>();
                 if (!string.IsNullOrEmpty(LogEventLevels))
                 {
-                    var strValues = LogEventLevels!.Split(_logLevelsSeparator, StringSplitOptions.RemoveEmptyEntries);
+                    var strValues = LogEventLevels.Split(_logLevelsSeparator, StringSplitOptions.RemoveEmptyEntries);
                     if (strValues?.Length > 0)
                     {
                         foreach (var strValue in strValues)
@@ -60,7 +60,7 @@ public sealed partial class TeamsApp : SeqApp, ISubscribeToAsync<LogEventData>
                 if (!string.IsNullOrWhiteSpace(PropertiesToExclude))
                 {
 
-                    var lines = PropertiesToExclude!.Split(_propertiesSeparators, StringSplitOptions.RemoveEmptyEntries);
+                    var lines = PropertiesToExclude.Split(_propertiesSeparators, StringSplitOptions.RemoveEmptyEntries);
 
                     foreach (var line in lines)
                     {

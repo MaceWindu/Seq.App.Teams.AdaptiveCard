@@ -92,7 +92,7 @@ public sealed partial class TeamsApp
     {
         using var client = new HttpClient(_httpClientHandler, disposeHandler: false)
         {
-            BaseAddress = new Uri(TeamsBaseUrl),
+            BaseAddress = new Uri(TeamsBaseUrl!),
         };
 
         client.DefaultRequestHeaders.Accept.Clear();

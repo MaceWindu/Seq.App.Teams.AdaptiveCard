@@ -31,7 +31,7 @@ public sealed partial class TeamsApp
             ? "Seq.App.Teams.AdaptiveCard.Resources.default-template-styles.json"
             : "Seq.App.Teams.AdaptiveCard.Resources.default-template.json";
         using var stream = GetType().Assembly.GetManifestResourceStream(resourceName);
-        using var reader = new StreamReader(stream);
+        using var reader = new StreamReader(stream!);
         _defaultTemplate = reader.ReadToEnd();
 
         RegisterCustomFunctions();
