@@ -40,6 +40,17 @@ jobs:
           [ -n "$version" ]
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
+      # runs for the release PR too, so missing notes are found before the merge that publishes
+      - name: Check release notes
+        if: github.ref == 'refs/heads/release' || github.base_ref == 'release'
+        env:
+          NOTES: release-notes/${{ steps.version.outputs.version }}.md
+        run: |
+          if [ ! -s "$NOTES" ]; then
+            echo "::error::$NOTES is missing or empty. Write release notes for end users before releasing."
+            exit 1
+          fi
+
       - name: Build
         run: dotnet build "$SOLUTION" -c Release -p:ContinuousIntegrationBuild=true
 
@@ -120,9 +131,13 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
       - name: Create tag and GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           VERSION: ${{ needs.build.outputs.version }}
-        run: gh release create "v$VERSION" --target "$GITHUB_SHA" --title "Release $VERSION" --generate-notes
+        run: gh release create "v$VERSION" --target "$GITHUB_SHA" --title "Release $VERSION" --notes-file "release-notes/$VERSION.md"
