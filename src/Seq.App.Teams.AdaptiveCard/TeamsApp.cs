@@ -108,8 +108,7 @@ public sealed partial class TeamsApp : SeqApp, ISubscribeToAsync<LogEventData>, 
                 case '\\':
                     valid = isInName && TryAppendEscape(path, sb, ref i);
                     break;
-                case '\r':
-                case '\n':
+                case '\r' or '\n':
                     valid = false;
                     break;
                 default:

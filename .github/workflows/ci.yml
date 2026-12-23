@@ -49,6 +49,7 @@ jobs:
         with:
           name: test-results
           path: .build/test-results
+          if-no-files-found: ignore
 
       # stable version on the release branch, X.Y.Z-rc.<run number> everywhere else
       - name: Pack
