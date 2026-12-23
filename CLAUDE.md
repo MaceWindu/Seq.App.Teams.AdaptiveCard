@@ -8,30 +8,31 @@ A [Seq](https://datalust.co/seq) alerting app (NuGet package `Seq.App.Teams.Adap
 
 ## Commands
 
-Requires the .NET 10 SDK (pinned in `global.json`). Solution is `Seq.App.Teams.AdaptiveCard.slnx`.
+Requires the .NET 11 SDK (pinned in `global.json`) and the .NET 10 runtime (tests run on both). Solution is `Seq.App.Teams.AdaptiveCard.slnx`.
 
 ```powershell
 dotnet build Seq.App.Teams.AdaptiveCard.slnx -c Release
-dotnet test  Seq.App.Teams.AdaptiveCard.slnx -c Release   # all tests (NUnit on Microsoft.Testing.Platform)
-# single test/fixture — filter expression goes after the `--` separator:
-dotnet test Seq.App.Teams.AdaptiveCard.slnx -- --filter "FullyQualifiedName~RenderingTests"
+dotnet test --solution Seq.App.Teams.AdaptiveCard.slnx -c Release   # all tests on net10.0 and net11.0 (NUnit on Microsoft.Testing.Platform)
+# single test/fixture:
+dotnet test --solution Seq.App.Teams.AdaptiveCard.slnx --filter "FullyQualifiedName~RenderingTests"
 dotnet pack  Seq.App.Teams.AdaptiveCard.slnx -c Release    # produces the NuGet package (see Packaging)
 ```
 
-Tests run on **Microsoft.Testing.Platform** (not VSTest/`Microsoft.NET.Test.Sdk`) — selected via `global.json`'s `test.runner` and `EnableNUnitRunner` in the test csproj. Trx output: `dotnet test … -- --report-trx`.
+Tests run on **Microsoft.Testing.Platform** (not VSTest/`Microsoft.NET.Test.Sdk`) — selected via `global.json`'s `test.runner` and `EnableNUnitRunner` in the test csproj. Trx output: `dotnet test … --report-trx`.
 
-Build is strict: `TreatWarningsAsErrors=true`, `WarningLevel 9999`, `AnalysisLevel=preview-All`, nullable enabled, plus **AsyncFixer** and **Meziantou.Analyzer** (all rules on). Violations fail the build — fix them, or disable a specific rule in `.editorconfig` with a reason (see the existing MA0016/MA0101 entries) when it's a deliberate false positive.
+Build is strict: `TreatWarningsAsErrors=true`, `WarningLevel 9999`, `AnalysisLevel=preview-All`, nullable enabled, plus **AsyncFixer** and **Meziantou.Analyzer** (all rules on). Violations fail the build — fix them, or disable a specific rule in `.editorconfig` with a reason (see the existing MA0016 entry) when it's a deliberate false positive.
 
 ## Layout & versioning
 
-- `src/Seq.App.Teams.AdaptiveCard/` — the app, targets **netstandard2.0** (Seq plugin requirement; **Meziantou.Polyfill** backfills the few newer BCL types/methods used — the enabled set is listed explicitly in the csproj `Enabled Polyfills` group). One `TeamsApp` class split across partial files: `.cs` (settings parsing + `ParsePropertyPath`), `.Settings.cs` (`SeqAppSetting` UI fields), `.OnAttached.cs` (init), `.OnEvent.cs` (payload + send), `.CustomFunctions.cs` (template functions).
-- `tests/` — targets **net10.0**, NUnit on Microsoft.Testing.Platform. `TestsInitialization.cs` is the assembly `[SetUpFixture]`.
+- `src/Seq.App.Teams.AdaptiveCard/` — the app, targets **net10.0**: the runtime the Seq app host (`seqcli`) runs on since Seq 2026.1, which is the minimum supported Seq version. Don't raise the TFM before the host moves: it can't load an app built for a newer runtime. One `TeamsApp` class split across partial files: `.cs` (settings parsing + `ParsePropertyPath`), `.Settings.cs` (`SeqAppSetting` UI fields), `.OnAttached.cs` (init), `.OnEvent.cs` (payload + send), `.CustomFunctions.cs` (template functions).
+- `tests/` — targets **net10.0** (what Seq runs on) and **net11.0** (early warning for the next runtime), NUnit on Microsoft.Testing.Platform. `TestsInitialization.cs` is the assembly `[SetUpFixture]`. `OnEventTests.cs` drives the app like the Seq host does, with a local HTTP server as Teams.
 - Central package versions in `Directory.Packages.props`; shared build config in `Directory.Build.props`.
-- **Version lives in `Directory.Build.props`** (`<Version>`); bump it after each release. Packages get a prerelease suffix via `VersionSuffix`/`ApplyVersionSuffix` (CI passes `-p:VersionSuffix=-rc.<build>` for dev feeds, `-p:ApplyVersionSuffix=false` on the `release` branch). CI is Azure DevOps (`ci/default.yml`).
+- **Version lives in `Directory.Build.props`** (`<Version>`); bump it after each release. Packages get a prerelease suffix via `VersionSuffix`/`ApplyVersionSuffix` (CI passes `-p:VersionSuffix=-rc.<run>`, or `-p:ApplyVersionSuffix=false` on the `release` branch).
+- **CI is GitHub Actions** (`.github/workflows/ci.yml`): build, test and pack on every push/PR; the package is a workflow artifact. **Release** = merge `master` into `release`: CI publishes to nuget.org, then creates the `v<Version>` tag and GitHub release. Publishing uses nuget.org **trusted publishing** (no API key), bound to the repository, the `ci.yml` file name and the `nuget` environment — renaming any of them requires updating the policy on nuget.org.
 
 ## Packaging
 
-`dotnet pack` produces the package; all metadata is in the csproj `Package` group (no `.nuspec`). The Seq host does **not** resolve NuGet dependencies, so the plugin's dependency DLLs are **bundled** into `lib/netstandard2.0/` by the `IncludeDependencyDlls` target (with `SuppressDependenciesWhenPacking`, so no `<dependencies>` are declared). The target bundles every copy-local DLL **except** the assemblies the Seq host already provides (denylist `_HostProvidedDlls`: Seq.Apps, Serilog, Newtonsoft.Json, System.Text.Json + BCL shims). If AdaptiveCards.Templating pulls a new transitive dep, it's bundled automatically; if you reference a package the host already provides, add it to the denylist. Symbols are embedded in the assembly (`DebugType=embedded` + SourceLink + DotNet.ReproducibleBuilds) — no `.snupkg`.
+`dotnet pack` produces the package; all metadata is in the csproj `Package` group (no `.nuspec`). The Seq host does **not** resolve NuGet dependencies, so the plugin's dependency DLLs are **bundled** into `lib/net10.0/` by the `IncludeDependencyDlls` target (with `SuppressDependenciesWhenPacking`, so no `<dependencies>` are declared). The target bundles every copy-local DLL **except** the contract assemblies shared with the Seq host (denylist `_HostProvidedDlls`: Seq.Apps, Serilog). If AdaptiveCards.Templating pulls a new transitive dep, it's bundled automatically; if you reference a package the host already provides, add it to the denylist. Symbols are embedded in the assembly (`DebugType=embedded` + SourceLink + DotNet.ReproducibleBuilds) — no `.snupkg`.
 
 ## Architecture notes
 

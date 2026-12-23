@@ -13,6 +13,12 @@ internal sealed class SettingsTests
     [TestCase("[\r]", null)]
     [TestCase("[\n]", null)]
     [TestCase("[\\ ]", null)]
+    // unterminated name: the last bracket is escaped
+    [TestCase("[Prope\\]", null)]
+    [TestCase("[Properties][LogName\\]", null)]
+    // escape sequences are allowed only inside of a name
+    [TestCase("[Properties]\\n[LogName]", null)]
+    [TestCase("[Properties]\\][LogName]", null)]
     [TestCase("[]", new[] { "" })]
     [TestCase("  []  ", new[] { "" })]
     [TestCase("  [][]  ", new[] { "", "" })]
