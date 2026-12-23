@@ -27,8 +27,7 @@ internal sealed class TemplateTests
             Level = LogEventLevel.Fatal,
             MessageTemplate = "template {message}",
             RenderedMessage = "rendered message",
-            Exception = @"exception
-data",
+            Exception = "exception\r\ndata",
             Properties = new Dictionary<string, object?>(StringComparer.Ordinal)
             {
                 { "#FieldString", "my string" },
