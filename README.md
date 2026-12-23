@@ -2,13 +2,18 @@
 
 # Seq.App.Teams.AdaptiveCard
 
-[![Build Status](https://img.shields.io/azure-devops/build/macewindu/projects/2/master?label=build%20(master))](https://dev.azure.com/macewindu/projects/_build/latest?definitionId=2&branchName=master) [![NuGet](https://img.shields.io/nuget/v/Seq.App.Teams.AdaptiveCard.svg)](https://www.nuget.org/packages/Seq.App.Teams.AdaptiveCard/) [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE.txt)  <img src="assets/seqteams-github-460.png" alt="Seq.App.Teams.AdaptiveCard icon" width="128" align="right"  />
-
-
+[![CI](https://github.com/MaceWindu/Seq.App.Teams.AdaptiveCard/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/MaceWindu/Seq.App.Teams.AdaptiveCard/actions/workflows/ci.yml?query=branch%3Amaster) [![NuGet](https://img.shields.io/nuget/v/Seq.App.Teams.AdaptiveCard.svg)](https://www.nuget.org/packages/Seq.App.Teams.AdaptiveCard/) [![License](https://img.shields.io/badge/license-MIT-green)](https://github.com/MaceWindu/Seq.App.Teams.AdaptiveCard/blob/master/LICENSE.txt)  <img src="https://raw.githubusercontent.com/MaceWindu/Seq.App.Teams.AdaptiveCard/master/assets/seqteams-github-460.png" alt="Seq.App.Teams.AdaptiveCard icon" width="128" align="right"  />
 
 Seq alerting application for Microsoft Teams with AdaptiveCard support.
 
 Based on [Seq.App.Teams](https://github.com/AntoineGa/Seq.App.Teams) application.
+
+## Requirements
+
+| Application version | Seq version |
+|---|---|
+| 3.x | 2026.1 or later |
+| 2.x | earlier versions |
 
 ## Notes
 
@@ -107,7 +112,7 @@ Those examples could be used with `AdaptiveCard` designer.
 In addition to standard AdaptiveTemplate [functions](https://learn.microsoft.com/en-us/azure/bot-service/adaptive-expressions/adaptive-expressions-prebuilt-functions?view=azure-bot-service-4.0), application implements several custom functions:
 
 - `_nomd(param)`: this function takes single parameter of any type and in case of string escapes all supported [markdown control sequences](https://learn.microsoft.com/en-us/adaptive-cards/authoring-cards/text-features). Function is useful when rendered text could contain markdown-like character sequences as AdaptiveCard doesn't provide option to disable markdown from template.
-- `_jsonPrettify(param)`: same as built-in jsonStringify(), but `JSON` rendered indented and `null` values are omitted
+- `_jsonPrettify(param)`: same as built-in jsonStringify(), but `JSON` rendered indented
 - `_colorUri(hex_rgb)`: generates data uri with one-pixel image of specified color. Parameter must be string with hex color in `RRGGBB` form. Because `AdaptiveCard` doesn't support background color but supports background image, this function could be used to emulate background color using background image.
 
 ## Extra Links
