@@ -35,7 +35,10 @@ jobs:
 
       - name: Read version
         id: version
-        run: echo "version=$(dotnet msbuild Directory.Build.props -getProperty:Version)" >> "$GITHUB_OUTPUT"
+        run: |
+          version=$(dotnet msbuild Directory.Build.props -getProperty:Version)
+          [ -n "$version" ]
+          echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - name: Build
         run: dotnet build "$SOLUTION" -c Release -p:ContinuousIntegrationBuild=true
@@ -54,9 +57,10 @@ jobs:
       # stable version on the release branch, X.Y.Z-rc.<run number> everywhere else
       - name: Pack
         env:
-          BRANCH: ${{ github.head_ref || github.ref_name }}
+          # msbuild property; passed as a variable because -p: splits values on comma and semicolon
+          RepositoryBranch: ${{ github.head_ref || github.ref_name }}
           SUFFIX_ARG: ${{ github.ref == 'refs/heads/release' && '-p:ApplyVersionSuffix=false' || format('-p:VersionSuffix=-rc.{0}', github.run_number) }}
-        run: dotnet pack "$SOLUTION" -c Release --no-build -o .build/nuget "$SUFFIX_ARG" "-p:RepositoryBranch=$BRANCH"
+        run: dotnet pack "$SOLUTION" -c Release --no-build -o .build/nuget "$SUFFIX_ARG"
 
       - name: Upload package
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -82,7 +86,8 @@ jobs:
           GH_REPO: ${{ github.repository }}
           TAG: v${{ needs.build.outputs.version }}
         run: |
-          if [ -n "$(gh api "repos/$GH_REPO/git/matching-refs/tags/$TAG" --jq ".[] | select(.ref == \"refs/tags/$TAG\") | .ref")" ]; then
+          existing=$(gh api "repos/$GH_REPO/git/matching-refs/tags/$TAG" --jq ".[] | select(.ref == \"refs/tags/$TAG\") | .ref")
+          if [ -n "$existing" ]; then
             echo "::error::$TAG already exists. Bump <Version> in Directory.Build.props."
             exit 1
           fi
@@ -105,7 +110,9 @@ jobs:
       - name: Push to nuget.org
         env:
           NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
-        run: dotnet nuget push "nuget/*.nupkg" --source https://api.nuget.org/v3/index.json --api-key "$NUGET_API_KEY"
+          # a re-run may follow a push that was accepted but reported as failed; on the first attempt a duplicate is an error
+          DUPLICATE_ARG: ${{ github.run_attempt > 1 && '--skip-duplicate' || '' }}
+        run: dotnet nuget push "nuget/*.nupkg" --source https://api.nuget.org/v3/index.json --api-key "$NUGET_API_KEY" ${DUPLICATE_ARG:+"$DUPLICATE_ARG"}
 
   github-release:
     needs: [build, publish]

@@ -51,7 +51,7 @@
     </ItemGroup>
 
     <!--Populate the nuget <repository> commit/branch (the previous .nuspec set both via git).
-        CI checks out a detached HEAD, so it overrides the branch with -p:RepositoryBranch.-->
+        CI checks out a detached HEAD, so it sets the branch with the RepositoryBranch environment variable.-->
     <Target Name="SetRepositoryInfo" BeforeTargets="GenerateNuspec">
         <Exec Command="git rev-parse HEAD" ConsoleToMSBuild="true" ContinueOnError="true" StandardOutputImportance="low">
             <Output TaskParameter="ConsoleOutput" PropertyName="_HeadCommit" />

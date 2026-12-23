@@ -268,21 +268,13 @@ internal sealed class OnEventTests
 
     private sealed class FakeTeams : IDisposable
     {
-        private readonly HttpListener _listener = new();
+        private readonly HttpListener _listener;
         private readonly ConcurrentQueue<string> _requests = new();
 
         public FakeTeams()
         {
-            int port;
-            using (var probe = new TcpListener(IPAddress.Loopback, 0))
-            {
-                probe.Start();
-                port = ((IPEndPoint)probe.LocalEndpoint).Port;
-            }
-
+            (_listener, var port) = StartListener();
             Url = $"http://localhost:{port.ToString(CultureInfo.InvariantCulture)}/hook?sig=a%2Fb";
-            _listener.Prefixes.Add($"http://localhost:{port.ToString(CultureInfo.InvariantCulture)}/");
-            _listener.Start();
             _ = ServeAsync();
         }
 
@@ -295,6 +287,32 @@ internal sealed class OnEventTests
         public void Dispose()
         {
             _listener.Close();
+        }
+
+        private static (HttpListener Listener, int Port) StartListener()
+        {
+            for (var attempt = 1; ; attempt++)
+            {
+                int port;
+                using (var probe = new TcpListener(IPAddress.Loopback, 0))
+                {
+                    probe.Start();
+                    port = ((IPEndPoint)probe.LocalEndpoint).Port;
+                }
+
+                var listener = new HttpListener();
+                listener.Prefixes.Add($"http://localhost:{port.ToString(CultureInfo.InvariantCulture)}/");
+                try
+                {
+                    listener.Start();
+                    return (listener, port);
+                }
+                catch (HttpListenerException) when (attempt < 5)
+                {
+                    // another process took the port after the probe released it
+                    listener.Close();
+                }
+            }
         }
 
         private async Task ServeAsync()
