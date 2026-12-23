@@ -125,13 +125,13 @@ internal sealed class OnEventTests
             using var message = JsonDocument.Parse(request);
             var props = message.RootElement.GetProperty("attachments")[0].GetProperty("content").GetProperty("props");
 
-            Assert.That(props.EnumerateObject().Select(p => p.Name), Is.EquivalentTo(new[] { "Text", "Nested" }));
-            Assert.That(props.GetProperty("Nested").EnumerateObject().Select(p => p.Name), Is.EquivalentTo(new[] { "Public" }));
+            Assert.That(props.EnumerateObject().Select(p => p.Name), Is.EquivalentTo(["Text", "Nested"]));
+            Assert.That(props.GetProperty("Nested").EnumerateObject().Select(p => p.Name), Is.EquivalentTo(["Public"]));
         }
 
         // event data belongs to the host and must stay intact
-        Assert.That(evt.Data.Properties.Keys, Is.EquivalentTo(new[] { "Simple", "Text", "Nested" }));
-        Assert.That(((Dictionary<string, object?>)evt.Data.Properties["Nested"]).Keys, Is.EquivalentTo(new[] { "Secret", "Public" }));
+        Assert.That(evt.Data.Properties.Keys, Is.EquivalentTo(["Simple", "Text", "Nested"]));
+        Assert.That(((Dictionary<string, object?>)evt.Data.Properties["Nested"]).Keys, Is.EquivalentTo(["Secret", "Public"]));
     }
 
     [Test]
@@ -207,26 +207,32 @@ internal sealed class OnEventTests
         return app;
     }
 
-    private static Task SendAsync(TeamsApp app, Event<LogEventData> evt) => ((ISubscribeToAsync<LogEventData>)app).OnAsync(evt);
+    private static Task SendAsync(TeamsApp app, Event<LogEventData> evt)
+    {
+        return ((ISubscribeToAsync<LogEventData>)app).OnAsync(evt);
+    }
 
-    private static Event<LogEventData> CreateEvent() => new(
-        id: "event-id",
-        eventType: 1,
-        timestamp: new DateTime(2020, 1, 22, 18, 19, 59, DateTimeKind.Utc),
-        new LogEventData()
-        {
-            Id = "event-id",
-            Level = LogEventLevel.Warning,
-            MessageTemplate = "template {message}",
-            RenderedMessage = "rendered message",
-            // same types as the Seq host uses
-            Properties = new Dictionary<string, object?>(StringComparer.Ordinal)
+    private static Event<LogEventData> CreateEvent()
+    {
+        return new(
+            id: "event-id",
+            eventType: 1,
+            timestamp: new DateTime(2020, 1, 22, 18, 19, 59, DateTimeKind.Utc),
+            new LogEventData()
             {
-                { "Simple", 1 },
-                { "Text", "text" },
-                { "Nested", new Dictionary<string, object?>(StringComparer.Ordinal) { { "Secret", "secret" }, { "Public", "public" } } },
-            },
-        });
+                Id = "event-id",
+                Level = LogEventLevel.Warning,
+                MessageTemplate = "template {message}",
+                RenderedMessage = "rendered message",
+                // same types as the Seq host uses
+                Properties = new Dictionary<string, object?>(StringComparer.Ordinal)
+                {
+                    { "Simple", 1 },
+                    { "Text", "text" },
+                    { "Nested", new Dictionary<string, object?>(StringComparer.Ordinal) { { "Secret", "secret" }, { "Public", "public" } } },
+                },
+            });
+    }
 
     private sealed class FakeHost : IAppHost, ILogEventSink
     {
@@ -249,9 +255,15 @@ internal sealed class OnEventTests
 
         public IReadOnlyList<string> Problems => [.. _events.Where(e => e.Level >= SerilogLevel.Warning).Select(Render)];
 
-        public void Emit(LogEvent logEvent) => _events.Enqueue(logEvent);
+        public void Emit(LogEvent logEvent)
+        {
+            _events.Enqueue(logEvent);
+        }
 
-        private static string Render(LogEvent logEvent) => logEvent.RenderMessage(CultureInfo.InvariantCulture);
+        private static string Render(LogEvent logEvent)
+        {
+            return logEvent.RenderMessage(CultureInfo.InvariantCulture);
+        }
     }
 
     private sealed class FakeTeams : IDisposable
@@ -280,7 +292,10 @@ internal sealed class OnEventTests
 
         public IReadOnlyCollection<string> Requests => _requests;
 
-        public void Dispose() => _listener.Close();
+        public void Dispose()
+        {
+            _listener.Close();
+        }
 
         private async Task ServeAsync()
         {
